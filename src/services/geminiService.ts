@@ -10,14 +10,13 @@ export async function chatWithRizzWing(
   slangTier: SlangTier = 'trending',
   mode: AppMode = 'chat'
 ): Promise<{ result?: AnalysisResult; chatMessage?: string }> {
-  // Use simple process.env access - Vite will replace this due to 'define' config
-  // Also check for VITE_ prefixed version for local development/Vercel
-  const apiKey = (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'undefined') 
+  // Support both process.env (Vite define) and import.meta.env (Vite standard)
+  const apiKey = (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'undefined' && process.env.GEMINI_API_KEY !== '') 
     ? process.env.GEMINI_API_KEY 
     : (import.meta as any).env?.VITE_GEMINI_API_KEY;
   
   if (!apiKey || apiKey === 'undefined' || apiKey === '') {
-    throw new Error("Gemini API Key is missing. Please ensure your project is configured with a valid Google AI API Key in the AI Studio settings or VITE_GEMINI_API_KEY for Vercel.");
+    throw new Error("Gemini API Key is missing. If you are on Vercel, please set VITE_GEMINI_API_KEY in your Project Settings.");
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -41,7 +40,7 @@ export async function chatWithRizzWing(
   }));
 
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-flash",
     contents: [...chatHistory, { role: "user", parts: messageParts }],
     config: {
       systemInstruction: instruction,
