@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and usage statistics.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "isAdmin": { "type": "boolean" },
+        "lastActive": { "type": "string", "format": "date-time" },
+        "totalAnalyses": { "type": "number" }
+      },
+      "required": ["uid", "email"]
+    },
+    "AnalysisLog": {
+      "title": "Analysis Log",
+      "description": "A record of an AI analysis event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "inputType": { "type": "string", "enum": ["text", "image", "both"] },
+        "tone": { "type": "string" },
+        "bestReplyExcerpt": { "type": "string" }
+      },
+      "required": ["userId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Public and private user profiles."
+    },
+    "analysis_logs/{logId}": {
+      "schema": "AnalysisLog",
+      "description": "Global log of AI usage for admin dashboard."
+    }
+  }
+}

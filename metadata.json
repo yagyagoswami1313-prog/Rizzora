@@ -1,0 +1,6 @@
+{
+  "name": "Rizzora",
+  "description": "Your AI reply assistant and Gen Z sidekick. Upload screenshots or describe the situation to get the perfect response.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["AI-driven chat analysis", "Screenshot recognition", "Gen Z slang integration"]
+}

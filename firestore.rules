@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definitions
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'isAdmin']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             data.isAdmin is bool &&
+             (data.displayName == null || (data.displayName is string && data.displayName.size() <= 256)) &&
+             (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 1024)) &&
+             (data.totalAnalyses is number);
+    }
+
+    function isValidAnalysisLog(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'timestamp', 'inputType', 'tone']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 256 &&
+             data.timestamp is timestamp &&
+             data.inputType in ['text', 'image', 'both'] &&
+             data.tone is string && data.tone.size() <= 64;
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      
+      allow create: if isOwner(userId) && 
+                      isValidUser(incoming()) &&
+                      incoming().isAdmin == false && // No self-elevation
+                      incoming().uid == request.auth.uid;
+                      
+      allow update: if isOwner(userId) && 
+                      isValidUser(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['lastActive', 'totalAnalyses', 'displayName', 'photoURL']) &&
+                      incoming().uid == existing().uid &&
+                      incoming().isAdmin == existing().isAdmin; // Prevent isAdmin flip
+    }
+
+    // Analysis Logs
+    match /analysis_logs/{logId} {
+      allow get, list: if isAdmin();
+      
+      allow create: if isSignedIn() && 
+                      isValidAnalysisLog(incoming()) &&
+                      incoming().userId == request.auth.uid &&
+                      incoming().timestamp == request.time;
+    }
+
+    // Admin List - Read-only for signed-in users to check their own status
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+    }
+    
+    // Testing path
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}
